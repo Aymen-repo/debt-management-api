@@ -1,0 +1,35 @@
+import prisma from "../config/database.js";
+
+export async function createContact(ownerId, data) {
+  return prisma.contact.create({ data: { ...data, ownerId } });
+}
+
+export async function getContacts(ownerId) {
+  return prisma.contact.findMany({
+    where: { ownerId, deletedAt: null },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export async function getContactById(ownerId, contactId) {
+  return prisma.contact.findFirst({
+    where: { id: contactId, ownerId, deletedAt: null },
+  });
+}
+
+export async function updateContact(ownerId, contactId, data) {
+  const result = await prisma.contact.updateMany({
+    where: { id: contactId, ownerId, deletedAt: null },
+    data,
+  });
+  if (result.count === 0) return null;
+  return getContactById(ownerId, contactId);
+}
+
+export async function archiveContact(ownerId, contactId) {
+  const result = await prisma.contact.updateMany({
+    where: { id: contactId, ownerId, deletedAt: null },
+    data: { deletedAt: new Date() },
+  });
+  return result.count > 0;
+}

@@ -1,0 +1,152 @@
+﻿
+========== 20261213225205_init_users ==========
+-- CreateTable
+CREATE TABLE "User" (
+    "id" UUID NOT NULL,
+    "fullName" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "passwordHash" TEXT NOT NULL,
+    "isActive" BOOLEAN NOT NULL DEFAULT true,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "User_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
+
+========== 20261213231534_add_contacts ==========
+-- CreateTable
+CREATE TABLE "Contact" (
+    "id" UUID NOT NULL,
+    "ownerId" UUID NOT NULL,
+    "fullName" TEXT NOT NULL,
+    "phone" TEXT,
+    "email" TEXT,
+    "notes" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "Contact_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "Contact_ownerId_idx" ON "Contact"("ownerId");
+
+-- CreateIndex
+CREATE INDEX "Contact_ownerId_deletedAt_idx" ON "Contact"("ownerId", "deletedAt");
+
+-- AddForeignKey
+ALTER TABLE "Contact" ADD CONSTRAINT "Contact_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+========== 20261213231841_add_debt_transactions ==========
+-- CreateEnum
+CREATE TYPE "DebtType" AS ENUM ('LENT', 'BORROWED');
+
+-- CreateTable
+CREATE TABLE "DebtTransaction" (
+    "id" UUID NOT NULL,
+    "ownerId" UUID NOT NULL,
+    "contactId" UUID NOT NULL,
+    "type" "DebtType" NOT NULL,
+    "amount" DECIMAL(14,2) NOT NULL,
+    "transactionDate" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "expectedSettlementDate" TIMESTAMP(3),
+    "description" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "DebtTransaction_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "DebtTransaction_ownerId_idx" ON "DebtTransaction"("ownerId");
+
+-- CreateIndex
+CREATE INDEX "DebtTransaction_contactId_idx" ON "DebtTransaction"("contactId");
+
+-- CreateIndex
+CREATE INDEX "DebtTransaction_ownerId_deletedAt_idx" ON "DebtTransaction"("ownerId", "deletedAt");
+
+-- CreateIndex
+CREATE INDEX "DebtTransaction_ownerId_transactionDate_idx" ON "DebtTransaction"("ownerId", "transactionDate");
+
+-- AddForeignKey
+ALTER TABLE "DebtTransaction" ADD CONSTRAINT "DebtTransaction_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "DebtTransaction" ADD CONSTRAINT "DebtTransaction_contactId_fkey" FOREIGN KEY ("contactId") REFERENCES "Contact"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+========== 20261213232049_add_repayments ==========
+-- CreateTable
+CREATE TABLE "Repayment" (
+    "id" UUID NOT NULL,
+    "debtTransactionId" UUID NOT NULL,
+    "amount" DECIMAL(14,2) NOT NULL,
+    "repaymentDate" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "notes" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "deletedAt" TIMESTAMP(3),
+
+    CONSTRAINT "Repayment_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "Repayment_debtTransactionId_idx" ON "Repayment"("debtTransactionId");
+
+-- CreateIndex
+CREATE INDEX "Repayment_debtTransactionId_deletedAt_idx" ON "Repayment"("debtTransactionId", "deletedAt");
+
+-- AddForeignKey
+ALTER TABLE "Repayment" ADD CONSTRAINT "Repayment_debtTransactionId_fkey" FOREIGN KEY ("debtTransactionId") REFERENCES "DebtTransaction"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+========== 20261213232251_add_audit_logs ==========
+-- CreateTable
+CREATE TABLE "AuditLog" (
+    "id" UUID NOT NULL,
+    "userId" UUID NOT NULL,
+    "entityType" TEXT NOT NULL,
+    "entityId" UUID NOT NULL,
+    "action" TEXT NOT NULL,
+    "oldValue" JSONB,
+    "newValue" JSONB,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "AuditLog_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "AuditLog_userId_idx" ON "AuditLog"("userId");
+
+-- CreateIndex
+CREATE INDEX "AuditLog_entityType_entityId_idx" ON "AuditLog"("entityType", "entityId");
+
+-- CreateIndex
+CREATE INDEX "AuditLog_userId_createdAt_idx" ON "AuditLog"("userId", "createdAt");
+
+-- AddForeignKey
+ALTER TABLE "AuditLog" ADD CONSTRAINT "AuditLog_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+========== 20261214095034_add_user_settings ==========
+-- CreateTable
+CREATE TABLE "UserSettings" (
+    "id" UUID NOT NULL,
+    "userId" UUID NOT NULL,
+    "language" TEXT NOT NULL DEFAULT 'ar',
+    "dateFormat" TEXT NOT NULL DEFAULT 'DD/MM/YYYY',
+    "timezone" TEXT NOT NULL DEFAULT 'Africa/Algiers',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "UserSettings_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE UNIQUE INDEX "UserSettings_userId_key" ON "UserSettings"("userId");
+
+-- AddForeignKey
+ALTER TABLE "UserSettings" ADD CONSTRAINT "UserSettings_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

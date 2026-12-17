@@ -1,0 +1,91 @@
+import prisma from "../config/database.js";
+
+function decimalToCents(value) {
+  const [whole, fraction = ""] = String(value).split(".");
+  return BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
+}
+
+export async function createDebt(ownerId, data) {
+  const contact = await prisma.contact.findFirst({
+    where: { id: data.contactId, ownerId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!contact) return { contactNotFound: true };
+
+  const debt = await prisma.debtTransaction.create({
+    data: {
+      ownerId,
+      contactId: data.contactId,
+      type: data.type,
+      amount: String(data.amount),
+      transactionDate: data.transactionDate ? new Date(data.transactionDate) : new Date(),
+      expectedSettlementDate: data.expectedSettlementDate ? new Date(data.expectedSettlementDate) : null,
+      description: data.description ?? null,
+    },
+    include: { contact: { select: { id: true, fullName: true, phone: true, email: true } } },
+  });
+  return { debt };
+}
+
+export async function getDebts(ownerId) {
+  return prisma.debtTransaction.findMany({
+    where: { ownerId, deletedAt: null },
+    orderBy: { transactionDate: "desc" },
+    include: { contact: { select: { id: true, fullName: true, phone: true, email: true } } },
+  });
+}
+
+export async function getDebtById(ownerId, debtId) {
+  return prisma.debtTransaction.findFirst({
+    where: { id: debtId, ownerId, deletedAt: null },
+    include: {
+      contact: { select: { id: true, fullName: true, phone: true, email: true } },
+      repayments: { where: { deletedAt: null }, orderBy: { repaymentDate: "desc" } },
+    },
+  });
+}
+
+export async function updateDebt(ownerId, debtId, data) {
+  const existing = await prisma.debtTransaction.findFirst({
+    where: { id: debtId, ownerId, deletedAt: null }, select: { id: true },
+  });
+  if (!existing) return { notFound: true };
+
+  if (data.contactId) {
+    const contact = await prisma.contact.findFirst({
+      where: { id: data.contactId, ownerId, deletedAt: null }, select: { id: true },
+    });
+    if (!contact) return { contactNotFound: true };
+  }
+
+  if (data.amount !== undefined) {
+    const repayments = await prisma.repayment.aggregate({
+      where: { debtTransactionId: debtId, deletedAt: null }, _sum: { amount: true },
+    });
+    const totalRepaid = repayments._sum.amount ?? "0";
+    if (decimalToCents(data.amount) < decimalToCents(totalRepaid)) return { amountTooLow: true };
+  }
+
+  const updateData = {};
+  if (data.contactId !== undefined) updateData.contactId = data.contactId;
+  if (data.type !== undefined) updateData.type = data.type;
+  if (data.amount !== undefined) updateData.amount = String(data.amount);
+  if (data.transactionDate !== undefined) updateData.transactionDate = new Date(data.transactionDate);
+  if (data.expectedSettlementDate !== undefined) {
+    updateData.expectedSettlementDate = data.expectedSettlementDate ? new Date(data.expectedSettlementDate) : null;
+  }
+  if (data.description !== undefined) updateData.description = data.description;
+
+  const result = await prisma.debtTransaction.updateMany({
+    where: { id: debtId, ownerId, deletedAt: null }, data: updateData,
+  });
+  if (!result.count) return { notFound: true };
+  return { debt: await getDebtById(ownerId, debtId) };
+}
+
+export async function archiveDebt(ownerId, debtId) {
+  const result = await prisma.debtTransaction.updateMany({
+    where: { id: debtId, ownerId, deletedAt: null }, data: { deletedAt: new Date() },
+  });
+  return result.count > 0;
+}

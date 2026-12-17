@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum DebtType {
+  LENT
+  BORROWED
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  fullName     String
+  email        String   @unique
+  passwordHash String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  contacts         Contact[]
+  debtTransactions DebtTransaction[]
+  auditLogs        AuditLog[]
+  settings         UserSettings?
+}
+
+model Contact {
+  id        String    @id @default(uuid()) @db.Uuid
+  ownerId   String    @db.Uuid
+  fullName  String
+  phone     String?
+  email     String?
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  // Relations
+  owner            User              @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  debtTransactions DebtTransaction[]
+
+  @@index([ownerId])
+  @@index([ownerId, deletedAt])
+}
+
+model DebtTransaction {
+  id                     String    @id @default(uuid()) @db.Uuid
+  ownerId                String    @db.Uuid
+  contactId              String    @db.Uuid
+  type                   DebtType
+  amount                 Decimal   @db.Decimal(14, 2)
+  transactionDate        DateTime  @default(now())
+  expectedSettlementDate DateTime?
+  description            String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  deletedAt              DateTime?
+
+  // Relations
+  owner      User        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  contact    Contact     @relation(fields: [contactId], references: [id], onDelete: Restrict)
+  repayments Repayment[]
+
+  @@index([ownerId])
+  @@index([contactId])
+  @@index([ownerId, deletedAt])
+  @@index([ownerId, transactionDate])
+}
+
+model Repayment {
+  id                String    @id @default(uuid()) @db.Uuid
+  debtTransactionId String    @db.Uuid
+  amount            Decimal   @db.Decimal(14, 2)
+  repaymentDate     DateTime  @default(now())
+  notes             String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+
+  // Relations
+  debtTransaction DebtTransaction @relation(fields: [debtTransactionId], references: [id], onDelete: Restrict)
+
+  @@index([debtTransactionId])
+  @@index([debtTransactionId, deletedAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  entityType String
+  entityId   String   @db.Uuid
+  action     String
+  oldValue   Json?
+  newValue   Json?
+  createdAt  DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([userId, createdAt])
+}
+
+model UserSettings {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @unique @db.Uuid
+  language   String   @default("ar")
+  dateFormat String   @default("DD/MM/YYYY")
+  timezone   String   @default("Africa/Algiers")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
