@@ -9,7 +9,7 @@ import {
   getContacts,
   getContactById,
   updateContact,
-  archiveContact,
+  deleteContact,
 } from "../services/contact.service.js";
 
 const uuidRegex =
@@ -18,10 +18,7 @@ const uuidRegex =
 const validId = (id) =>
   typeof id === "string" && uuidRegex.test(id);
 
-// ========================================
 // Create Contact
-// ========================================
-
 export async function createContactController(req, res, next) {
   const validation = validateCreateContact(req.body);
 
@@ -34,10 +31,7 @@ export async function createContactController(req, res, next) {
   }
 
   try {
-    const contact = await createContact(
-      req.user.id,
-      validation.data
-    );
+    const contact = await createContact(req.user.id, validation.data);
 
     return res.status(201).json({
       success: true,
@@ -49,10 +43,7 @@ export async function createContactController(req, res, next) {
   }
 }
 
-// ========================================
 // Get All Contacts
-// ========================================
-
 export async function getContactsController(req, res, next) {
   try {
     const contacts = await getContacts(req.user.id);
@@ -67,10 +58,7 @@ export async function getContactsController(req, res, next) {
   }
 }
 
-// ========================================
 // Get Contact By ID
-// ========================================
-
 export async function getContactByIdController(req, res, next) {
   if (!validId(req.params.id)) {
     return res.status(400).json({
@@ -80,10 +68,7 @@ export async function getContactByIdController(req, res, next) {
   }
 
   try {
-    const contact = await getContactById(
-      req.user.id,
-      req.params.id
-    );
+    const contact = await getContactById(req.user.id, req.params.id);
 
     if (!contact) {
       return res.status(404).json({
@@ -101,10 +86,7 @@ export async function getContactByIdController(req, res, next) {
   }
 }
 
-// ========================================
 // Update Contact
-// ========================================
-
 export async function updateContactController(req, res, next) {
   if (!validId(req.params.id)) {
     return res.status(400).json({
@@ -147,11 +129,8 @@ export async function updateContactController(req, res, next) {
   }
 }
 
-// ========================================
-// Archive Contact
-// ========================================
-
-export async function archiveContactController(req, res, next) {
+// Permanently Delete Contact
+export async function deleteContactController(req, res, next) {
   if (!validId(req.params.id)) {
     return res.status(400).json({
       success: false,
@@ -160,12 +139,9 @@ export async function archiveContactController(req, res, next) {
   }
 
   try {
-    const archived = await archiveContact(
-      req.user.id,
-      req.params.id
-    );
+    const deleted = await deleteContact(req.user.id, req.params.id);
 
-    if (!archived) {
+    if (!deleted) {
       return res.status(404).json({
         success: false,
         message: "جهة الاتصال غير موجودة",
@@ -174,7 +150,7 @@ export async function archiveContactController(req, res, next) {
 
     return res.status(200).json({
       success: true,
-      message: "تمت أرشفة جهة الاتصال بنجاح",
+      message: "تم حذف جهة الاتصال وجميع ديونها وتسديداتها نهائياً",
     });
   } catch (error) {
     return next(error);
