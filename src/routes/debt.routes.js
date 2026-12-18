@@ -6,7 +6,7 @@ import {
   getDebtsController,
   getDebtByIdController,
   updateDebtController,
-  archiveDebtController,
+  deleteDebtController,
 } from "../controllers/debt.controller.js";
 
 const router = Router();
@@ -163,7 +163,8 @@ router.use(authenticate);
  *         description: Debt or contact not found
  *
  *   delete:
- *     summary: Archive a debt
+ *     summary: Permanently delete a debt
+ *     description: Permanently deletes the debt and all its repayments. An audit record is preserved.
  *     tags: [Debts]
  *     security:
  *       - bearerAuth: []
@@ -176,7 +177,7 @@ router.use(authenticate);
  *           format: uuid
  *     responses:
  *       200:
- *         description: Debt archived successfully
+ *         description: Debt and its repayments deleted successfully
  *       400:
  *         description: Invalid debt ID
  *       401:
@@ -189,6 +190,6 @@ router.post("/", createDebtController);
 router.get("/", getDebtsController);
 router.get("/:id", getDebtByIdController);
 router.patch("/:id", updateDebtController);
-router.delete("/:id", archiveDebtController);
+router.delete("/:id", deleteDebtController);
 
 export default router;

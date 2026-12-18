@@ -6,7 +6,7 @@ import {
   getContactsController,
   getContactByIdController,
   updateContactController,
-  archiveContactController,
+  deleteContactController,
 } from "../controllers/contact.controller.js";
 
 const router = Router();
@@ -149,7 +149,8 @@ router.use(authenticate);
  *         description: Contact not found
  *
  *   delete:
- *     summary: Archive a contact
+ *     summary: Permanently delete a contact
+ *     description: Permanently deletes the contact and all associated debts and repayments. An audit record is preserved.
  *     tags: [Contacts]
  *     security:
  *       - bearerAuth: []
@@ -162,7 +163,7 @@ router.use(authenticate);
  *           format: uuid
  *     responses:
  *       200:
- *         description: Contact archived successfully
+ *         description: Contact and associated debts and repayments deleted successfully
  *       400:
  *         description: Invalid contact ID
  *       401:
@@ -175,6 +176,6 @@ router.post("/", createContactController);
 router.get("/", getContactsController);
 router.get("/:id", getContactByIdController);
 router.patch("/:id", updateContactController);
-router.delete("/:id", archiveContactController);
+router.delete("/:id", deleteContactController);
 
 export default router;
